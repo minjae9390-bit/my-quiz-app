@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 족보 마스터 - 100문제 생성기</title>
+    <style>
+        /* 다크모드 스타일링 */
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f8fafc;
+            --accent: #8b5cf6;
+            --secondary: #10b981;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Pretendard', sans-serif;
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container { max-width: 900px; margin: 0 auto; }
+
+        .section {
+            background: var(--card);
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            border: 1px solid #334155;
+        }
+
+        h1 { color: var(--accent); text-align: center; }
+
+        .input-group { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin-bottom: 10px; }
+        
+        input, textarea, select {
+            background: #0f172a;
+            border: 1px solid #475569;
+            color: white;
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        .btn {
+            background: var(--accent);
+            color: white;
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+
+        #status {
+            text-align: center;
+            color: var(--secondary);
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        #quiz-result {
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 10px;
+            white-space: pre-wrap;
+            border-left: 5px solid var(--accent);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🌙 AI 족보 생성기 (Deep Scan)</h1>
+    
+    <div class="section">
+        <label>Gemini API Key</label>
+        <input type="password" id="apiKey" style="width: 97%;" placeholder="여기에 API 키를 넣으세요">
+    </div>
+
+    <div class="section">
+        <h3>1. 교재 정보 및 내용 입력</h3>
+        <p>각 단원과 소단원의 내용을 상세히 적을수록 문제의 정확도가 올라갑니다.</p>
+        <div id="unit-container">
+            </div>
+    </div>
+
+    <button class="btn" onclick="startGeneration()">100문제 생성 시작 (정밀 분석 모드)</button>
+
+    <div id="status"></div>
+
+    <div class="section">
+        <h3>2. 생성된 족보 결과</h3>
+        <div id="quiz-result">대기 중...</div>
+    </div>
+</div>
+
+<script>
+    // 10개의 단원 입력창 만들기
+    const container = document.getElementById('unit-container');
+    for (let i = 1; i <= 10; i++) {
+        container.innerHTML += `
+            <div class="input-group">
+                <input type="text" id="title-${i}" placeholder="제 ${i}단원 제목">
+                <textarea id="content-${i}" rows="3" placeholder="${i}단원 소단원들 및 핵심 내용을 입력하세요"></textarea>
+            </div>
+        `;
+    }
+
+    async function startGeneration() {
+        const apiKey = document.getElementById('apiKey').value;
+        if (!apiKey) return alert("API Key를 입력해주세요!");
+
+        const resultDiv = document.getElementById('quiz-result');
+        const statusDiv = document.getElementById('status');
+        resultDiv.innerHTML = "";
+        
+        let allQuestions = "";
+
+        // 10개의 단원을 순회하며 각 단원당 10~15문제씩 요청하여 총 100문제를 채움
+        for (let i = 1; i <= 10; i++) {
+            const title = document.getElementById(`title-${i}`).value;
+            const content = document.getElementById(`content-${i}`).value;
+
+            if (!title || !content) continue;
+
+            statusDiv.innerText = `${i}단원 분석 및 문제 생성 중...`;
+
+            const prompt = `당신은 대학 교수입니다. 다음 내용을 바탕으로 '객관식(4지선다)', '단답형', 'OX 퀴즈'를 골고루 섞어 10문제를 만들어주세요. 
+            내용: [단원: ${title}] / [내용: ${content}]
+            정확도가 매우 중요합니다. 문제, 보기, 정답, 해설 순으로 작성하세요.`;
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                });
+
+                const data = await response.json();
+                const text = data.candidates[0].content.parts[0].text;
+                allQuestions += `\n--- [${title}] 족보 ---\n` + text + "\n";
+                resultDiv.innerText = allQuestions; // 실시간 업데이트
+            } catch (e) {
+                console.error(e);
+            }
+        }
+        statusDiv.innerText = "✅ 100문제 내외의 족보 생성이 완료되었습니다!";
+    }
+</script>
+
+</body>
+</html>
